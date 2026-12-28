@@ -1,0 +1,29 @@
+[package]
+name = "lbf-hub"
+description = "LBF Hub — find, launch and set up LBF tools"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[[bin]]
+name = "lbfhub"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+lbf-win = { workspace = true }
+lbf-core = { workspace = true }
+lbf-i18n = { workspace = true }
+lbf-ui = { workspace = true }
+lbf-text = { workspace = true }
+serde = { workspace = true }
+windows = { workspace = true, features = ["Win32_Foundation", "Win32_UI_Controls", "Win32_UI_WindowsAndMessaging"] }
+
+[build-dependencies]
+lbf-build = { workspace = true }

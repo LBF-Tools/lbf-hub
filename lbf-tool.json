@@ -1,0 +1,8 @@
+{
+  "name": "LBF Hub",
+  "exe": "lbfhub",
+  "package": "lbf-hub",
+  "shellextPackage": "",
+  "shellextDll": "",
+  "wingetId": "LBF-Tools.Hub"
+}
