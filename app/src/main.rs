@@ -58,14 +58,23 @@ struct App {
     ui: Option<Ui>,
 }
 
+/// Where Windows remembers programs that were switched off in the Task Manager.
+const APPROVED_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
+
 fn autostart(t: &Tool) -> bool {
-    lbf_win::registry::read_string(HKEY_CURRENT_USER, RUN_KEY, t.run_value()).is_some()
+    // An odd first byte means switched off.
+    let approved = RegKey::open(HKEY_CURRENT_USER, APPROVED_KEY).ok().flatten().and_then(|k| k.get_binary(t.run_value()).ok().flatten());
+    let off = approved.is_some_and(|b| b.first().is_some_and(|b| b & 1 == 1));
+    !off && lbf_win::registry::read_string(HKEY_CURRENT_USER, RUN_KEY, t.run_value()).is_some()
 }
 
 fn set_autostart(t: &Tool, exe: &std::path::Path, on: bool) {
     if let Ok(k) = RegKey::create(HKEY_CURRENT_USER, RUN_KEY) {
         if on {
             let _ = k.set_string(t.run_value(), &format!("\"{}\" --background", exe.display()));
+            if let Ok(a) = RegKey::create(HKEY_CURRENT_USER, APPROVED_KEY) {
+                let _ = a.delete_value(t.run_value());
+            }
         } else {
             let _ = k.delete_value(t.run_value());
         }
@@ -84,7 +93,7 @@ impl App {
             let found: Vec<(Option<PathBuf>, String)> = TOOLS
                 .iter()
                 .map(|t| {
-                    let path = catalog::locate(t.exe);
+                    let path = catalog::locate(t);
                     let version = path.as_deref().map(catalog::version_of).unwrap_or_default();
                     (path, version)
                 })

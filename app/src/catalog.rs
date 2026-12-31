@@ -50,43 +50,67 @@ impl Tool {
     }
 }
 
-fn candidates(exe: &str) -> Vec<PathBuf> {
-    let file = format!("{exe}.exe");
-    let here = lbf_win::process::exe_dir();
-    let mut v = vec![here.join(&file)];
-    // Portable zips extracted side by side: ..\lbfhash-0.1.0-x64\lbfhash.exe, ..\lbf-hash\lbfhash.exe
-    if let Some(parent) = here.parent()
-        && let Ok(rd) = std::fs::read_dir(parent)
-    {
-        for e in rd.flatten() {
-            let n = e.file_name().to_string_lossy().to_ascii_lowercase();
-            if e.path().is_dir() && (n.starts_with(exe) || n.starts_with(&format!("lbf-{}", exe.trim_start_matches("lbf")))) {
-                v.push(e.path().join(&file));
-            }
-        }
-    }
-    if let Some(local) = std::env::var_os("LOCALAPPDATA").map(PathBuf::from) {
-        v.push(local.join(r"Microsoft\WinGet\Links").join(&file));
-        let pkgs = local.join(r"Microsoft\WinGet\Packages");
-        if let Ok(rd) = std::fs::read_dir(&pkgs) {
-            for e in rd.flatten() {
-                if e.file_name().to_string_lossy().starts_with("LBF-Tools.") {
-                    v.push(e.path().join(&file));
-                }
-            }
-        }
-    }
-    if let Some(path) = std::env::var_os("PATH") {
-        v.extend(std::env::split_paths(&path).map(|p| p.join(&file)));
-    }
-    v
+/// Whether a folder next to the Hub may hold the tool: `lbfhash-0.1.0-x64`, `lbfhash`, `lbf-hash`, `LBF Hash`.
+fn folder_fits(name: &str, id: &str, exe: &str) -> bool {
+    let n = name.to_lowercase();
+    let after = |start: &str| n.strip_prefix(start).is_some_and(|r| !r.starts_with(|c: char| c.is_alphanumeric()));
+    after(exe) || after(&format!("lbf-{id}")) || after(&format!("lbf {id}")) || after(&format!("lbf{id}"))
 }
 
-/// First existing executable for `exe`.
-pub fn locate(exe: &str) -> Option<PathBuf> {
-    candidates(exe).into_iter().find(|p| p.is_file())
+/// "0.10.2" → [0, 10, 2], so that 0.10 is newer than 0.9.
+fn version_key(v: &str) -> Vec<u32> {
+    v.split(|c: char| !c.is_ascii_digit()).filter_map(|p| p.parse().ok()).collect()
+}
+
+fn newest(found: Vec<PathBuf>) -> Option<PathBuf> {
+    found.into_iter().filter(|p| p.is_file()).max_by_key(|p| version_key(&version_of(p)))
+}
+
+/// The program of a tool: next to the Hub, else the newest one in a folder beside it, else from winget, else on PATH.
+pub fn locate(t: &Tool) -> Option<PathBuf> {
+    let file = format!("{}.exe", t.exe);
+    let here = lbf_win::process::exe_dir();
+    let mine = here.join(&file);
+    if mine.is_file() {
+        return Some(mine);
+    }
+    let folders = |dir: &Path, fits: &dyn Fn(&str) -> bool| -> Vec<PathBuf> {
+        let Ok(rd) = std::fs::read_dir(dir) else { return vec![] };
+        rd.flatten().filter(|e| fits(&e.file_name().to_string_lossy())).map(|e| e.path().join(&file)).collect()
+    };
+    if let Some(p) = here.parent().and_then(|p| newest(folders(p, &|n| folder_fits(n, t.id, t.exe)))) {
+        return Some(p);
+    }
+    if let Some(winget) = std::env::var_os("LOCALAPPDATA").map(|l| PathBuf::from(l).join(r"Microsoft\WinGet")) {
+        let link = winget.join("Links").join(&file);
+        if link.is_file() {
+            return Some(link);
+        }
+        if let Some(p) = newest(folders(&winget.join("Packages"), &|n| n.starts_with("LBF-Tools."))) {
+            return Some(p);
+        }
+    }
+    let path = std::env::var_os("PATH")?;
+    std::env::split_paths(&path).map(|p| p.join(&file)).find(|p| p.is_file())
 }
 
 pub fn version_of(p: &Path) -> String {
     lbf_win::fileinfo::version_string(p, "ProductVersion").unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn folders_and_versions() {
+        for n in ["lbfctl-0.3.0-x64", "lbf-controls", "LBF Controls", "lbfcontrols", "LBFCTL"] {
+            assert!(folder_fits(n, "controls", "lbfctl"), "{n}");
+        }
+        for (n, id, exe) in [("lbfrename-0.1.0-x64", "rec", "lbfrec"), ("lbf-clipper", "clip", "lbfclip"), ("other", "pad", "lbfpad")] {
+            assert!(!folder_fits(n, id, exe), "{n}");
+        }
+        assert!(version_key("0.10.0") > version_key("0.9.3"));
+        assert!(version_key("1.0.0") > version_key(""));
+    }
 }
