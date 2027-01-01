@@ -11,6 +11,17 @@
 
 - نصب لازم نیست: فایل zip را از [Releases](https://github.com/LBF-Tools/lbf-hub/releases) بگیرید، باز کنید و `lbfhub.exe` را اجرا کنید. برنامه هنوز امضا نشده است و ویندوز شاید بار نخست هشدار بدهد.
 
+**حذف برنامه:**
+
+1. ابزارهایی که همراه با ویندوز اجرا می‌شوند همچنان اجرا خواهند شد. اگر این را نمی‌خواهید، نخست تیک **اجرا همراه با ویندوز** را برای آن‌ها بردارید.
+2. برنامه را ببندید و پوشهٔ آن را پاک کنید.
+3. اگر تنظیمات و داده‌ها را هم نمی‌خواهید، `%APPDATA%\LBF\hub` و `%LOCALAPPDATA%\LBF\hub` را (اگر وجود دارند) پاک کنید.
+
+اگر پرونده‌ای به نام `portable` کنار برنامه باشد، داده‌ها در پوشهٔ `data` همان‌جا هستند. تنظیمات مشترک همهٔ ابزارهای LBF در
+`%APPDATA%\LBF\common.toml` است.
+
+[سیاست امضای کد (Code signing policy)](https://github.com/LBF-Tools/.github/blob/main/CODE_SIGNING.md) · [حریم خصوصی](https://github.com/LBF-Tools/.github/blob/main/PRIVACY.md)
+
 پروانه: MIT
 
 </div>
